@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Area, AreaChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { PanelCard } from "@/components/shared/PanelCard";
 import { api, getToken, type ScanListItem } from "@/services/api";
@@ -64,6 +64,7 @@ export function SecurityChart() {
   const [range, setRange] = useState<TimeRange>("7D");
   const [scans, setScans] = useState<ScanListItem[]>([]);
   const [note, setNote] = useState("Loading live scan data...");
+  const [data, setData] = useState<Point[]>([]);
 
   useEffect(() => {
     (async () => {
@@ -72,11 +73,17 @@ export function SecurityChart() {
         const res = await api.listScans({ limit: 100 });
         setScans(res.items);
         setNote(res.items.length ? "Live data from stored scan records." : "No scans yet. Run Scanner/Playground to generate data.");
-      } catch (e: any) { setNote(e?.message || "Failed to load scans."); }
+      } catch (e: unknown) {
+        const msg = e instanceof Error ? e.message : "Failed to load scans.";
+        setNote(msg);
+      }
     })();
   }, []);
 
-  const data = useMemo(() => bucket(scans, range), [scans, range]);
+  useEffect(() => {
+    // Compute on client only to avoid prerender time reads.
+    setData(bucket(scans, range));
+  }, [scans, range]);
 
   return (
     <PanelCard
